@@ -2045,7 +2045,7 @@ body.theme-light .time-picker-highlight { opacity: 0.5; }
 /* Canvas da roda */
 .roda-canvas-wrap {
   width: 100%;
-  max-width: 320px;
+  max-width: 360px;
   margin: 0 auto 24px;
   position: relative;
 }
@@ -2079,6 +2079,24 @@ body.theme-light .time-picker-highlight { opacity: 0.5; }
   border-radius: 3px;
   flex-shrink: 0;
 }
+
+/* Botão de ajuda nas áreas da Roda */
+.roda-ajuda-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-family: 'Poppins', sans-serif;
+  font-weight: 400;
+  color: var(--text-tertiary);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0 0 12px;
+  transition: color 0.15s;
+  text-align: left;
+}
+.roda-ajuda-btn:hover { color: var(--orange); }
 
 /* Botão de girar */
 .btn-girar-roda {
@@ -2456,6 +2474,15 @@ body.theme-light .time-picker-highlight { opacity: 0.5; }
       </div>
       <div class="exercise-card-arrow">›</div>
     </div>
+
+    <div class="exercise-card" onclick="openExercise('escrita')">
+      <div class="exercise-card-icon" style="background:rgba(232,96,26,0.10);">✍️</div>
+      <div class="exercise-card-body">
+        <div class="exercise-card-title">Escrita Terapêutica</div>
+        <div class="exercise-card-desc">Coloque tudo para fora — sem filtros, sem julgamento</div>
+      </div>
+      <div class="exercise-card-arrow">›</div>
+    </div>
   </div>
 </div>
 
@@ -2525,7 +2552,7 @@ body.theme-light .time-picker-highlight { opacity: 0.5; }
 
   <!-- Canvas da roda -->
   <div class="roda-canvas-wrap">
-    <canvas id="canvas-roda-resultado" width="320" height="320"></canvas>
+    <canvas id="canvas-roda-resultado" width="360" height="360"></canvas>
   </div>
 
   <!-- Legenda -->
@@ -3468,7 +3495,7 @@ function restoreState() {
     if (!raw) return false;
     const saved = JSON.parse(raw);
     // Só restaura se estava no meio de um fluxo válido (step entre 1 e 6)
-    const stepsValidos = [1, 2, 3, 3.5, 3.8, 4.1, 4.2, 4.3, 4.4, 4.5, 4.7, 5, 5.5, 6];
+    const stepsValidos = [1, 2, 3, 3.5, 3.6, 3.8, 4.1, 4.2, 4.3, 4.4, 4.5, 4.7, 5, 5.5, 6];
     if (!saved || !stepsValidos.includes(saved.step)) return false;
     if (!saved.mode) return false; // precisa ter modo definido
     // Garante que campos essenciais existam
@@ -3709,7 +3736,8 @@ let state = {
   diagVariantes: {},   // NOVO v10.3 { 'Corpo_0': 0|1|2 } variação sorteada
   diagNeed: null,      // { primary: 'Corpo', secondary: 'Segurança' } ou null
   chosenNeed: null,    // necessidade escolhida pela pessoa em caso de empate
-  pastEntry: null      // registro anterior da mesma combinação (releitura do passado)
+  pastEntry: null,     // registro anterior da mesma combinação (releitura do passado)
+  _shortcutOpen: false // se a pessoa abriu o atalho de necessidade
 };
 
 function getEmotionData() {
@@ -3807,7 +3835,7 @@ function goToLanding() {
   document.getElementById('screen-diary').classList.remove('active');
   document.getElementById('screen-landing').classList.add('active');
   clearStateCache();
-  state = { step: 0, mode: null, emotion: null, refinedNeed: null, eventText: '', bodyText: '', celebrateText: '', action: null, customAction: '', diagRespostas: {}, diagVariantes: {}, diagNeed: null, chosenNeed: null, pastEntry: null };
+  state = { step: 0, mode: null, emotion: null, refinedNeed: null, eventText: '', bodyText: '', celebrateText: '', action: null, customAction: '', diagRespostas: {}, diagVariantes: {}, diagNeed: null, chosenNeed: null, pastEntry: null, _shortcutOpen: false };
 }
 
 // ── INIT ──────────────────────────────────────────────
@@ -3819,7 +3847,7 @@ function startDiary() {
   // Restaura rascunho se houver progresso salvo
   const hadDraft = restoreState();
   if (!hadDraft) {
-    state = { step: 0, mode: null, emotion: null, refinedNeed: null, eventText: '', bodyText: '', celebrateText: '', action: null, customAction: '', diagRespostas: {}, diagVariantes: {}, diagNeed: null, chosenNeed: null, pastEntry: null };
+    state = { step: 0, mode: null, emotion: null, refinedNeed: null, eventText: '', bodyText: '', celebrateText: '', action: null, customAction: '', diagRespostas: {}, diagVariantes: {}, diagNeed: null, chosenNeed: null, pastEntry: null, _shortcutOpen: false };
   }
 
   setTab('inicio');
@@ -3838,6 +3866,7 @@ function render() {
     else if (s === 2)   renderBody(c);
     else if (s === 3)   renderEmotion(c);
     else if (s === 3.5) renderRefine(c);
+    else if (s === 3.6) renderNeedShortcut(c);
     else if (s === 3.8) renderDiagIntro(c);
     else if (s === 4.1) renderDiagGroup(c, 0);
     else if (s === 4.2) renderDiagGroup(c, 1);
@@ -3866,7 +3895,7 @@ function render() {
 function updateProgress() {
   const fill = document.getElementById('progress-fill');
   // mapeamos os steps para 0–100%
-  const stepMap = { 0:0, 1:10, 2:20, 3:30, 3.5:35, 3.8:40, 4.1:48, 4.2:56, 4.3:62, 4.4:68, 4.5:74, 4.7:78, 5:82, 5.5:86, 6:90, 7:100 };
+  const stepMap = { 0:0, 1:10, 2:20, 3:30, 3.5:35, 3.6:37, 3.8:40, 4.1:48, 4.2:56, 4.3:62, 4.4:68, 4.5:74, 4.7:78, 5:82, 5.5:86, 6:90, 7:100 };
   const pct = stepMap[state.step] !== undefined ? stepMap[state.step] : 100;
   fill.style.width = pct + '%';
   fill.style.background = state.mode === 'positive' ? green() : orange();
@@ -3958,11 +3987,114 @@ function selectEmotion(name) {
 }
 
 function advanceFromEmotion() {
+  // Novo step 3.6: pergunta se a pessoa já sabe a necessidade
+  state.step = 3.6;
+  render();
+}
+
+// ── STEP 3.6 — Atalho de necessidade ─────────────────
+function renderNeedShortcut(c) {
+  const isPos = state.mode === 'positive';
+  const descMap = NEED_DESC_CHOICE[isPos ? 'positive' : 'challenging'];
+
+  // Botões das 5 necessidades (só mostrados quando "Já sei")
+  const needBtns = Object.keys(NEEDS).map(nk => {
+    const n = NEEDS[nk];
+    const selected = state.chosenNeed === nk;
+    const bgSel = isPos ? 'rgba(74,94,66,0.18)' : 'rgba(232,96,26,0.14)';
+    return `
+      <button class="tone-btn need-shortcut-opt" data-need="${nk}"
+        style="border-color:${selected ? accent() : 'var(--border-input)'};background:${selected ? bgSel : 'transparent'};align-items:flex-start;display:${state._shortcutOpen ? 'flex' : 'none'}"
+        onclick="selectNeedShortcut('${nk}')">
+        <span class="tone-icon" style="font-size:24px">${n.icon}</span>
+        <div>
+          <div class="tone-label" style="color:${accent()};font-size:14px;margin-bottom:3px">${nk}</div>
+          <div class="tone-desc" style="line-height:1.5">${descMap[nk]}</div>
+        </div>
+      </button>`;
+  }).join('');
+
+  c.innerHTML = `
+    ${dot(3)}
+    <h2 class="card-title">Você já sabe qual é a sua necessidade agora?</h2>
+    <p class="card-sub" style="margin-bottom:24px">Algumas pessoas já percebem direto o que precisam. Outras preferem responder algumas perguntas para descobrir.</p>
+
+    <button class="tone-btn" style="border-color:${accent()};color:${accent()};margin-bottom:12px" onclick="irParaDiagnostico()">
+      <span class="tone-icon">🔍</span>
+      <div>
+        <div class="tone-label" style="color:${accent()}">Quero descobrir minha necessidade</div>
+        <div class="tone-desc">Respondo algumas perguntas rápidas para entender</div>
+      </div>
+    </button>
+
+    <button class="tone-btn" id="shortcut-toggle-btn" style="border-color:var(--border-input);margin-bottom:12px" onclick="abrirNeedShortcut()">
+      <span class="tone-icon">✅</span>
+      <div>
+        <div class="tone-label" style="color:var(--text-primary)">Já sei qual é a minha necessidade</div>
+        <div class="tone-desc">Quero escolher diretamente e ir para as sugestões</div>
+      </div>
+    </button>
+
+    <div id="need-shortcut-list">
+      ${needBtns}
+    </div>
+
+    <div class="nav-row" style="margin-top:8px">
+      <button class="btn-back" onclick="goTo(3)">← Voltar</button>
+      <button class="btn-next" id="shortcut-next-btn" style="background:${accent()}" ${state.chosenNeed && state._shortcutOpen ? '' : 'disabled'} onclick="confirmarNeedShortcut()">Continuar →</button>
+    </div>
+  `;
+}
+
+function abrirNeedShortcut() {
+  state._shortcutOpen = true;
+  persistState();
+  // Mostra os botões de necessidade
+  document.querySelectorAll('.need-shortcut-opt').forEach(btn => btn.style.display = 'flex');
+  // Destaca o botão toggle
+  const toggleBtn = document.getElementById('shortcut-toggle-btn');
+  if (toggleBtn) {
+    toggleBtn.style.borderColor = accent();
+    toggleBtn.style.background = state.mode === 'positive' ? 'rgba(74,94,66,0.1)' : 'rgba(232,96,26,0.08)';
+  }
+}
+
+function selectNeedShortcut(nk) {
+  state.chosenNeed = nk;
+  persistState();
+  const ac = accent();
+  const bgSel = state.mode === 'positive' ? 'rgba(74,94,66,0.18)' : 'rgba(232,96,26,0.14)';
+  document.querySelectorAll('.need-shortcut-opt').forEach(btn => {
+    if (btn.dataset.need === nk) {
+      btn.style.borderColor = ac;
+      btn.style.background = bgSel;
+    } else {
+      btn.style.borderColor = 'var(--border-input)';
+      btn.style.background = 'transparent';
+    }
+  });
+  const nextBtn = document.getElementById('shortcut-next-btn');
+  if (nextBtn) nextBtn.disabled = false;
+}
+
+function irParaDiagnostico() {
+  // Limpa escolha manual e vai para o fluxo normal
+  state.chosenNeed = null;
+  state._shortcutOpen = false;
   if (needsRefinement()) {
     state.step = 3.5;
   } else {
     state.step = 3.8;
   }
+  render();
+}
+
+function confirmarNeedShortcut() {
+  if (!state.chosenNeed) return;
+  // Vai direto para as ações (step 6), pulando diagnóstico
+  state.diagNeed = { primary: state.chosenNeed, secondary: null };
+  state._shortcutOpen = false;
+  state.step = 6;
   render();
 }
 
@@ -4008,7 +4140,7 @@ function selectRefinement(need) {
 // ── DIAGNÓSTICO — tela de introdução ──────────────────
 function renderDiagIntro(c) {
   garantirVariantesDiag(); // NOVO v10.3: define as variações deste registro
-  const prevStep = needsRefinement() ? 3.5 : 3;
+  const prevStep = needsRefinement() ? 3.5 : 3.6;
   c.innerHTML = `
     <div style="text-align:center;padding:8px 0 16px">
       <span style="font-size:44px;display:block;margin-bottom:18px">🔍</span>
@@ -4675,7 +4807,7 @@ function goTo(s) { state.step = s; render(); }
 
 function resetDiary() {
   clearStateCache();
-  state = { step: 0, mode: null, emotion: null, refinedNeed: null, eventText: '', bodyText: '', celebrateText: '', action: null, customAction: '', diagRespostas: {}, diagVariantes: {}, diagNeed: null, chosenNeed: null, pastEntry: null };
+  state = { step: 0, mode: null, emotion: null, refinedNeed: null, eventText: '', bodyText: '', celebrateText: '', action: null, customAction: '', diagRespostas: {}, diagVariantes: {}, diagNeed: null, chosenNeed: null, pastEntry: null, _shortcutOpen: false };
   render();
 }
 const THEME_KEY = 're-theme';
@@ -4831,6 +4963,7 @@ function renderExercise(type) {
   else if (type === 'sensory') renderSensory(c);
   else if (type === 'cold') renderCold(c);
   else if (type === 'letter') renderLetter(c);
+  else if (type === 'escrita') renderEscritaTerapeutica(c);
 }
 
 // ── EXERCÍCIO 1: RESETA E RESPIRA ─────────────────────
@@ -5591,7 +5724,8 @@ const EXERCICIO_NOMES = {
   breath:  'Reseta e Respira',
   sensory: 'Reset na Ansiedade',
   cold:    'Reset nos Pensamentos',
-  letter:  'Carta para o Futuro'
+  letter:  'Carta para o Futuro',
+  escrita: 'Escrita Terapêutica'
 };
 
 async function registrarUsoExercicio(tipo) {
@@ -6210,7 +6344,10 @@ function renderPilarRoda() {
     return `
       <div class="roda-area-card">
         <div class="roda-area-nome">${area.nome}</div>
-        <div class="roda-area-perguntas">${area.perguntas}</div>
+        <button class="roda-ajuda-btn" onclick="toggleAjudaRoda('${area.id}')" id="ajuda-btn-${area.id}">
+          💡 Preciso de ajuda para pensar nisso
+        </button>
+        <div class="roda-area-perguntas" id="ajuda-txt-${area.id}" style="display:none">${area.perguntas}</div>
         <div class="roda-slider-wrap">
           <input type="range" class="roda-slider" min="0" max="10" step="1"
             value="${nota}"
@@ -6243,6 +6380,15 @@ function atualizarSlider(areaId, valor, cor) {
     const pct = parseInt(valor) * 10;
     slider.style.background = `linear-gradient(to right, ${cor} 0%, ${cor} ${pct}%, var(--border-input) ${pct}%, var(--border-input) 100%)`;
   }
+}
+
+function toggleAjudaRoda(areaId) {
+  const txt = document.getElementById('ajuda-txt-' + areaId);
+  const btn = document.getElementById('ajuda-btn-' + areaId);
+  if (!txt || !btn) return;
+  const aberto = txt.style.display !== 'none';
+  txt.style.display = aberto ? 'none' : 'block';
+  btn.textContent = aberto ? '💡 Preciso de ajuda para pensar nisso' : '✕ Fechar ajuda';
 }
 
 // ── FINALIZAR E SALVAR ───────────────────────────────
@@ -6408,8 +6554,8 @@ async function abrirHistoricoRodas() {
     return `
       <div class="roda-historico-item">
         <div class="roda-historico-data">${roda.dia}/${roda.mes.substring(0,3)} ${roda.ano} ${badgeHtml}</div>
-        <div class="roda-canvas-wrap" style="max-width:240px;margin-bottom:14px;">
-          <canvas id="${canvasId}" width="240" height="240"></canvas>
+        <div class="roda-canvas-wrap" style="max-width:260px;margin-bottom:14px;">
+          <canvas id="${canvasId}" width="260" height="260"></canvas>
         </div>
         <button class="btn-girar-roda" style="max-width:240px;margin:0 auto 14px;display:flex;" onclick="girarRoda('${canvasId}', ${JSON.stringify(notas).replace(/"/g,"'")})">🌀 Girar</button>
         ${compTexto ? `
@@ -6481,6 +6627,23 @@ function parseDatePtBR(str) {
 //   6–8: Profissional (laranja)     → quadrante inf.dir.
 //   9–11: Relacionamentos (cinza)   → quadrante inf.esq.
 
+// Helper: desenha texto em arco ao redor de um ponto central
+function desenharTextoEmArco(ctx, texto, cx, cy, raio, anguloMedio, corTexto, fontSize) {
+  ctx.save();
+  ctx.font = `500 ${fontSize}px 'Poppins', sans-serif`;
+  ctx.fillStyle = corTexto;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.translate(cx + Math.cos(anguloMedio) * raio, cy + Math.sin(anguloMedio) * raio);
+  // Rotaciona para ficar perpendicular ao raio
+  let rot = anguloMedio + Math.PI / 2;
+  // Mantém o texto legível (não de cabeça para baixo)
+  if (rot > Math.PI / 2 && rot < Math.PI * 1.5) rot += Math.PI;
+  ctx.rotate(rot);
+  ctx.fillText(texto, 0, 0);
+  ctx.restore();
+}
+
 function desenharRoda(canvasId, notas) {
   const canvas = document.getElementById(canvasId);
   if (!canvas) return;
@@ -6489,6 +6652,7 @@ function desenharRoda(canvasId, notas) {
   const cx   = size / 2;
   const cy   = size / 2;
   const R    = size * 0.44; // raio máximo (nota 10)
+  const Rext = size * 0.495; // raio externo para nomes dos pilares
   const fatia = (Math.PI * 2) / 12; // 30° em radianos
   const startAngle = -Math.PI / 2;  // começa no topo
 
@@ -6505,15 +6669,16 @@ function desenharRoda(canvasId, notas) {
   }
   ctx.restore();
 
-  // Linhas divisórias entre fatias
+  // Linhas divisórias entre fatias (finas entre áreas, grossas entre pilares)
   ctx.save();
   for (let i = 0; i < 12; i++) {
     const ang = startAngle + i * fatia;
+    const isPilarBorder = i % 3 === 0; // a cada 3 fatias começa um pilar
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.lineTo(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R);
-    ctx.strokeStyle = 'rgba(128,128,128,0.15)';
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = isPilarBorder ? 'rgba(180,180,180,0.35)' : 'rgba(128,128,128,0.15)';
+    ctx.lineWidth = isPilarBorder ? 2 : 1;
     ctx.stroke();
   }
   ctx.restore();
@@ -6547,6 +6712,39 @@ function desenharRoda(canvasId, notas) {
   ctx.strokeStyle = 'rgba(128,128,128,0.2)';
   ctx.lineWidth = 1.5;
   ctx.stroke();
+
+  // Rótulos das áreas (dentro das fatias)
+  const labelFontSize = Math.max(7, Math.round(size * 0.028));
+  RODA_ORDEM_FATIAS.forEach((ref, i) => {
+    const pilar = RODA_PILARES[ref.pilarIdx];
+    const area  = pilar.areas[ref.areaIdx];
+    const nota  = (notas[area.id] !== undefined ? notas[area.id] : 0);
+
+    const ang0 = startAngle + i * fatia;
+    const ang1 = ang0 + fatia;
+    const angMedio = (ang0 + ang1) / 2;
+
+    // Posiciona o rótulo: dentro da fatia se nota >= 4, fora se menor
+    const raioLabel = nota >= 4
+      ? R * (nota / 10) * 0.6   // dentro da fatia preenchida
+      : R * 0.72;                 // na área cinza externa
+
+    const corLabel = nota >= 4
+      ? 'rgba(255,255,255,0.92)'
+      : 'rgba(160,160,160,0.8)';
+
+    desenharTextoEmArco(ctx, area.nome, cx, cy, raioLabel, angMedio, corLabel, labelFontSize);
+  });
+
+  // Nomes dos pilares em arco externo (um por quadrante)
+  const pilarFontSize = Math.max(7, Math.round(size * 0.031));
+  // Cada pilar ocupa 3 fatias → ângulo médio do pilar = startAngle + (pilarIdx * 3 + 1.5) * fatia
+  // Ordem: qualidade(0–2), pessoal(3–5), prof(6–8), relac(9–11)
+  RODA_PILARES.forEach((pilar, pi) => {
+    const fatiaInicio = pi * 3;
+    const angMedioPilar = startAngle + (fatiaInicio + 1.5) * fatia;
+    desenharTextoEmArco(ctx, pilar.nome.toUpperCase(), cx, cy, Rext, angMedioPilar, pilar.cor, pilarFontSize);
+  });
 
   // Ponto central
   ctx.beginPath();
@@ -6640,6 +6838,20 @@ function desenharRodaRotacionada(canvas, notas, angulo, solavanco) {
   }
   ctx.restore();
 
+  // Linhas divisórias (grossas nos pilares)
+  ctx.save();
+  for (let i = 0; i < 12; i++) {
+    const ang = startAngle + i * fatia;
+    const isPilarBorder = i % 3 === 0;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(ang) * R, cy + Math.sin(ang) * R);
+    ctx.strokeStyle = isPilarBorder ? 'rgba(180,180,180,0.30)' : 'rgba(128,128,128,0.13)';
+    ctx.lineWidth = isPilarBorder ? 2 : 1;
+    ctx.stroke();
+  }
+  ctx.restore();
+
   // Fatias
   RODA_ORDEM_FATIAS.forEach((ref, i) => {
     const pilar = RODA_PILARES[ref.pilarIdx];
@@ -6661,6 +6873,20 @@ function desenharRodaRotacionada(canvas, notas, angulo, solavanco) {
     ctx.stroke();
   });
 
+  // Rótulos das áreas durante a rotação (mais apagados para não poluir)
+  const labelFontSize = Math.max(7, Math.round(size * 0.026));
+  RODA_ORDEM_FATIAS.forEach((ref, i) => {
+    const pilar = RODA_PILARES[ref.pilarIdx];
+    const area  = pilar.areas[ref.areaIdx];
+    const nota  = (notas[area.id] !== undefined ? notas[area.id] : 0);
+    const ang0  = startAngle + i * fatia;
+    const ang1  = ang0 + fatia;
+    const angMedio = (ang0 + ang1) / 2;
+    const raioLabel = nota >= 4 ? R * (nota / 10) * 0.6 : R * 0.72;
+    const corLabel  = nota >= 4 ? 'rgba(255,255,255,0.7)' : 'rgba(160,160,160,0.6)';
+    desenharTextoEmArco(ctx, area.nome, cx, cy, raioLabel, angMedio, corLabel, labelFontSize);
+  });
+
   ctx.beginPath();
   ctx.arc(cx, cy, R, 0, Math.PI*2);
   ctx.strokeStyle = 'rgba(128,128,128,0.18)';
@@ -6671,6 +6897,104 @@ function desenharRodaRotacionada(canvas, notas, angulo, solavanco) {
   ctx.arc(cx, cy, 4, 0, Math.PI*2);
   ctx.fillStyle = 'rgba(128,128,128,0.4)';
   ctx.fill();
+}
+
+// ════════════════════════════════════════════════════════
+//  ESCRITA TERAPÊUTICA
+// ════════════════════════════════════════════════════════
+function renderEscritaTerapeutica(c) {
+  document.getElementById('exercise-detail-title').textContent = 'Escrita Terapêutica';
+  c.innerHTML = `
+    <div style="width:100%;max-width:500px;">
+
+      <!-- Instrução -->
+      <div style="
+        background: var(--bg-card);
+        border: 1px solid var(--border-subtle);
+        border-left: 3px solid var(--orange);
+        border-radius: 16px;
+        padding: 22px 22px 20px;
+        margin-bottom: 20px;
+      ">
+        <p style="font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--orange);font-family:'Poppins',sans-serif;font-weight:500;margin-bottom:12px;">Escrita Terapêutica</p>
+        <p style="font-family:'Lora',serif;font-size:16px;font-weight:400;color:var(--text-primary);line-height:1.65;margin-bottom:10px;">
+          Este é um espaço só seu — sem julgamento, sem regras, sem filtros.
+        </p>
+        <p style="font-size:13px;color:var(--text-secondary);font-weight:300;line-height:1.75;margin-bottom:10px;">
+          Escreva tudo o que está na sua cabeça agora: pensamentos, sentimentos, medos, raiva, confusão. Não precisa fazer sentido. Não precisa ser bonito. Não precisa ser justo.
+        </p>
+        <p style="font-family:'Lora',serif;font-size:14px;font-style:italic;color:var(--orange);line-height:1.5;">
+          Só precisa ser verdadeiro.
+        </p>
+      </div>
+
+      <!-- Campo de escrita -->
+      <textarea
+        id="escrita-terapeutica-campo"
+        placeholder="Escreva aqui tudo o que está na sua mente agora..."
+        style="
+          width:100%;
+          min-height:260px;
+          background:var(--bg-input);
+          border:1.5px solid var(--border-input);
+          border-radius:16px;
+          padding:18px;
+          font-family:'Lora',serif;
+          font-size:15px;
+          color:var(--text-primary);
+          resize:vertical;
+          outline:none;
+          line-height:1.8;
+          margin-bottom:8px;
+          transition:border-color 0.2s;
+          box-sizing:border-box;
+        "
+        onfocus="this.style.borderColor='var(--orange)'"
+        onblur="this.style.borderColor='var(--border-input)'"
+      ></textarea>
+
+      <p style="font-size:11px;color:var(--text-tertiary);font-family:'Poppins',sans-serif;font-weight:300;text-align:right;margin-bottom:20px;">
+        Quando terminar, você decide o que fazer com isso.
+      </p>
+
+      <!-- Botões de ação -->
+      <button class="btn-calma" style="margin-bottom:10px" onclick="baixarEscritaTerapeutica()">
+        💾 Salvar no meu dispositivo
+      </button>
+      <button class="btn-ajuda" style="border-color:var(--text-tertiary);color:var(--text-tertiary);margin-bottom:10px" onclick="apagarEscritaTerapeutica()">
+        🗑 Apagar tudo
+      </button>
+      <button class="btn-ajuda" onclick="exerciseDone()">
+        ✓ Concluir sem salvar
+      </button>
+
+    </div>
+  `;
+}
+
+function baixarEscritaTerapeutica() {
+  const texto = document.getElementById('escrita-terapeutica-campo')?.value?.trim();
+  if (!texto) {
+    alert('Escreva algo antes de salvar.');
+    return;
+  }
+  const agora = new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+  const conteudo = `Escrita Terapêutica\n${agora}\n\n${texto}`;
+  const blob = new Blob([conteudo], { type: 'text/plain;charset=utf-8' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href     = url;
+  a.download = `escrita-terapeutica-${new Date().toLocaleDateString('pt-BR').replace(/\//g,'-')}.txt`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function apagarEscritaTerapeutica() {
+  if (!confirm('Tem certeza que quer apagar tudo? Isso não pode ser desfeito.')) return;
+  const campo = document.getElementById('escrita-terapeutica-campo');
+  if (campo) campo.value = '';
 }
 
 // Garante que ao entrar no app a roda seja verificada
