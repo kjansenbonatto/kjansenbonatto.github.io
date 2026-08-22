@@ -3737,7 +3737,8 @@ let state = {
   diagNeed: null,      // { primary: 'Corpo', secondary: 'Segurança' } ou null
   chosenNeed: null,    // necessidade escolhida pela pessoa em caso de empate
   pastEntry: null,     // registro anterior da mesma combinação (releitura do passado)
-  _shortcutOpen: false // se a pessoa abriu o atalho de necessidade
+  _shortcutOpen: false, // se a pessoa abriu o atalho de necessidade
+  gratidoes: ['', '', ''] // 3 pontos de gratidão
 };
 
 function getEmotionData() {
@@ -3835,7 +3836,7 @@ function goToLanding() {
   document.getElementById('screen-diary').classList.remove('active');
   document.getElementById('screen-landing').classList.add('active');
   clearStateCache();
-  state = { step: 0, mode: null, emotion: null, refinedNeed: null, eventText: '', bodyText: '', celebrateText: '', action: null, customAction: '', diagRespostas: {}, diagVariantes: {}, diagNeed: null, chosenNeed: null, pastEntry: null, _shortcutOpen: false };
+  state = { step: 0, mode: null, emotion: null, refinedNeed: null, eventText: '', bodyText: '', celebrateText: '', action: null, customAction: '', diagRespostas: {}, diagVariantes: {}, diagNeed: null, chosenNeed: null, pastEntry: null, _shortcutOpen: false, gratidoes: ['', '', ''] };
 }
 
 // ── INIT ──────────────────────────────────────────────
@@ -3847,7 +3848,7 @@ function startDiary() {
   // Restaura rascunho se houver progresso salvo
   const hadDraft = restoreState();
   if (!hadDraft) {
-    state = { step: 0, mode: null, emotion: null, refinedNeed: null, eventText: '', bodyText: '', celebrateText: '', action: null, customAction: '', diagRespostas: {}, diagVariantes: {}, diagNeed: null, chosenNeed: null, pastEntry: null, _shortcutOpen: false };
+    state = { step: 0, mode: null, emotion: null, refinedNeed: null, eventText: '', bodyText: '', celebrateText: '', action: null, customAction: '', diagRespostas: {}, diagVariantes: {}, diagNeed: null, chosenNeed: null, pastEntry: null, _shortcutOpen: false, gratidoes: ['', '', ''] };
   }
 
   setTab('inicio');
@@ -4473,6 +4474,8 @@ function renderAction(c) {
     `;
   }
 
+  const g = state.gratidoes || ['', '', ''];
+
   c.innerHTML = `
     ${dot(5)}
     <h2 class="card-title">O que posso fazer hoje por mim?</h2>
@@ -4484,10 +4487,27 @@ function renderAction(c) {
     ${secondActionsHtml}
     <p class="card-sub" style="margin-top:14px;margin-bottom:6px">Ou escreva a sua:</p>
     <textarea id="ta-action" placeholder="Hoje eu vou…" style="min-height:60px">${state.customAction}</textarea>
-    <button class="btn-finish" style="background:${accent()};margin-top:4px" onclick="finish()">
+
+    <!-- Gratidão -->
+    <div style="
+      margin-top:24px;
+      border-top:1px solid var(--border-subtle);
+      padding-top:20px;
+    ">
+      <p style="font-size:10px;letter-spacing:2px;text-transform:uppercase;color:${accent()};font-family:'Poppins',sans-serif;font-weight:500;margin-bottom:6px;">Gratidão</p>
+      <p class="card-sub" style="margin-bottom:16px;font-style:italic">Como último passo do seu reset, anote 3 coisas específicas pelas quais você é grata hoje. Quanto mais específica, mais poderoso.</p>
+      <textarea id="ta-grat-1" class="ta-grat" placeholder="1. Sou grata por…" style="min-height:52px;margin-bottom:8px">${g[0]}</textarea>
+      <textarea id="ta-grat-2" class="ta-grat" placeholder="2. Sou grata por…" style="min-height:52px;margin-bottom:8px">${g[1]}</textarea>
+      <textarea id="ta-grat-3" class="ta-grat" placeholder="3. Sou grata por…" style="min-height:52px;margin-bottom:0">${g[2]}</textarea>
+    </div>
+
+    <button class="btn-finish" id="btn-finish-action" style="background:${accent()};margin-top:20px;opacity:0.35;cursor:not-allowed" disabled onclick="finish()">
       ${isPos ? 'Celebrar esse momento ✨' : 'Registrar e cuidar de mim →'}
     </button>
-    <div class="nav-row" style="margin-top:10px">
+    <p id="finish-hint" style="font-size:11px;color:var(--text-tertiary);font-family:'Poppins',sans-serif;text-align:center;margin-top:6px;margin-bottom:4px">
+      Preencha as 3 gratidões para finalizar
+    </p>
+    <div class="nav-row" style="margin-top:6px">
       <button class="btn-back" onclick="goTo(5)">← Voltar</button>
     </div>
   `;
@@ -4499,6 +4519,33 @@ function renderAction(c) {
       c.querySelectorAll('.action-btn').forEach(btn => btn.classList.remove('selected-positive','selected-challenging'));
     }
   });
+
+  // Inicializa gratidoes no state se necessário
+  if (!state.gratidoes) state.gratidoes = ['', '', ''];
+
+  // Listener em cada campo de gratidão
+  ['ta-grat-1','ta-grat-2','ta-grat-3'].forEach((id, idx) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', e => {
+      state.gratidoes[idx] = e.target.value;
+      checarGratidoes();
+    });
+  });
+
+  checarGratidoes();
+}
+
+function checarGratidoes() {
+  const g = state.gratidoes || ['','',''];
+  const ok = g[0].trim().length > 0 && g[1].trim().length > 0 && g[2].trim().length > 0;
+  const btn  = document.getElementById('btn-finish-action');
+  const hint = document.getElementById('finish-hint');
+  if (!btn) return;
+  btn.disabled = !ok;
+  btn.style.opacity = ok ? '1' : '0.35';
+  btn.style.cursor  = ok ? 'pointer' : 'not-allowed';
+  if (hint) hint.style.display = ok ? 'none' : 'block';
 }
 
 function selectAction(a) {
@@ -4515,6 +4562,9 @@ function finish() {
   const nk = needKey();
   const emData = getEmotionData();
   const finalAction = state.action || state.customAction || null;
+  const gratidoes = state.gratidoes || ['', '', ''];
+  const registroId = gerarId();
+
   const entry = {
     date: new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }),
     timestamp: Date.now(),
@@ -4526,23 +4576,25 @@ function finish() {
     eventText: state.eventText,
     bodyText: state.bodyText,
     celebrateText: state.celebrateText,
+    gratidoes: [...gratidoes],
     rating: null,
-    registroId: gerarId()
+    registroId
   };
   addToHistory(entry);
 
   // Atualiza contagem das cartas em andamento
   carregarCartas();
 
-  // Envia dados anônimos para a comunidade (sem identificar a pessoa)
+  const token = sessionStorage.getItem("re-token") || "";
+
+  // Envia dados do registro para o Sheets
   if (!APPS_SCRIPT_URL.startsWith("COLE") && finalAction) {
-    const token = sessionStorage.getItem("re-token") || "";
     fetch(APPS_SCRIPT_URL, {
       method: "POST",
       body: JSON.stringify({
         acao:          "salvarRegistro",
         token,
-        registroId:    entry.registroId,
+        registroId,
         modo:          state.mode,
         emocao:        state.emotion,
         necessidade1:  nk,
@@ -4552,6 +4604,22 @@ function finish() {
       })
     }).catch(() => {});
   }
+
+  // Salva as gratidões no Sheets
+  if (!APPS_SCRIPT_URL.startsWith("COLE") && gratidoes.some(g => g.trim())) {
+    fetch(APPS_SCRIPT_URL, {
+      method: "POST",
+      body: JSON.stringify({
+        acao:       "salvarGratidao",
+        token,
+        registroId,
+        gratidao1:  gratidoes[0] || '',
+        gratidao2:  gratidoes[1] || '',
+        gratidao3:  gratidoes[2] || ''
+      })
+    }).catch(() => {});
+  }
+
   state.step = 7;
   render();
 }
@@ -4729,6 +4797,16 @@ function renderWeek() {
       ? `<p class="history-note">"${entry.eventText.substring(0, 80)}${entry.eventText.length > 80 ? '…' : ''}"</p>`
       : '';
 
+    const grats = entry.gratidoes || [];
+    const gratSnippet = grats.some(g => g && g.trim()) ? `
+      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);">
+        <div class="history-action-label" style="margin-bottom:6px;">🌿 Hoje fui grata por:</div>
+        ${grats.map((g, gi) => g && g.trim() ? `
+          <div style="font-size:12px;color:var(--text-primary);font-family:'Poppins',sans-serif;font-weight:300;line-height:1.5;padding:3px 0;">
+            ${gi+1}. ${g}
+          </div>` : '').join('')}
+      </div>` : '';
+
     return `
       <div class="history-card" id="hcard-${idx}">
         <div class="history-head">
@@ -4750,6 +4828,7 @@ function renderWeek() {
             </div>
           </div>
           ${eventSnippet}
+          ${gratSnippet}
         </div>
       </div>`;
   }).join('');
@@ -4807,7 +4886,7 @@ function goTo(s) { state.step = s; render(); }
 
 function resetDiary() {
   clearStateCache();
-  state = { step: 0, mode: null, emotion: null, refinedNeed: null, eventText: '', bodyText: '', celebrateText: '', action: null, customAction: '', diagRespostas: {}, diagVariantes: {}, diagNeed: null, chosenNeed: null, pastEntry: null, _shortcutOpen: false };
+  state = { step: 0, mode: null, emotion: null, refinedNeed: null, eventText: '', bodyText: '', celebrateText: '', action: null, customAction: '', diagRespostas: {}, diagVariantes: {}, diagNeed: null, chosenNeed: null, pastEntry: null, _shortcutOpen: false, gratidoes: ['', '', ''] };
   render();
 }
 const THEME_KEY = 're-theme';
@@ -6628,20 +6707,26 @@ function parseDatePtBR(str) {
 //   9–11: Relacionamentos (cinza)   → quadrante inf.esq.
 
 // Helper: desenha texto em arco ao redor de um ponto central
-function desenharTextoEmArco(ctx, texto, cx, cy, raio, anguloMedio, corTexto, fontSize) {
+function desenharTextoAoLongoDoRaio(ctx, texto, cx, cy, raioInicio, raioFim, anguloMedio, corTexto, fontSize) {
   ctx.save();
   ctx.font = `500 ${fontSize}px 'Poppins', sans-serif`;
   ctx.fillStyle = corTexto;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.translate(cx + Math.cos(anguloMedio) * raio, cy + Math.sin(anguloMedio) * raio);
-  // Rotaciona para ficar perpendicular ao raio
-  let rot = anguloMedio + Math.PI / 2;
-  // Mantém o texto legível (não de cabeça para baixo)
-  if (rot > Math.PI / 2 && rot < Math.PI * 1.5) rot += Math.PI;
+  const raioMedio = (raioInicio + raioFim) / 2;
+  const x = cx + Math.cos(anguloMedio) * raioMedio;
+  const y = cy + Math.sin(anguloMedio) * raioMedio;
+  ctx.translate(x, y);
+  let rot = anguloMedio;
+  const angNorm = ((anguloMedio % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+  if (angNorm > Math.PI / 2 && angNorm < Math.PI * 1.5) rot += Math.PI;
   ctx.rotate(rot);
   ctx.fillText(texto, 0, 0);
   ctx.restore();
+}
+
+function desenharTextoEmArco(ctx, texto, cx, cy, raio, anguloMedio, corTexto, fontSize) {
+  desenharTextoAoLongoDoRaio(ctx, texto, cx, cy, raio * 0.88, raio * 1.12, anguloMedio, corTexto, fontSize);
 }
 
 function desenharRoda(canvasId, notas) {
@@ -6713,8 +6798,8 @@ function desenharRoda(canvasId, notas) {
   ctx.lineWidth = 1.5;
   ctx.stroke();
 
-  // Rótulos das áreas (dentro das fatias)
-  const labelFontSize = Math.max(7, Math.round(size * 0.028));
+  // Rótulos das áreas — texto ao longo do raio, do centro para a borda
+  const labelFontSize = Math.max(7, Math.round(size * 0.027));
   RODA_ORDEM_FATIAS.forEach((ref, i) => {
     const pilar = RODA_PILARES[ref.pilarIdx];
     const area  = pilar.areas[ref.areaIdx];
@@ -6724,16 +6809,21 @@ function desenharRoda(canvasId, notas) {
     const ang1 = ang0 + fatia;
     const angMedio = (ang0 + ang1) / 2;
 
-    // Posiciona o rótulo: dentro da fatia se nota >= 4, fora se menor
-    const raioLabel = nota >= 4
-      ? R * (nota / 10) * 0.6   // dentro da fatia preenchida
-      : R * 0.72;                 // na área cinza externa
+    // O rótulo ocupa a faixa do meio da fatia até a borda do círculo
+    // Início: levemente além da fatia preenchida (ou mínimo R*0.18)
+    // Fim: borda interna da zona dos pilares
+    const raioFatia = R * Math.max(0.18, nota / 10);
+    const raioInicio = raioFatia + R * 0.06;
+    const raioFim    = R * 0.95;
 
-    const corLabel = nota >= 4
-      ? 'rgba(255,255,255,0.92)'
-      : 'rgba(160,160,160,0.8)';
+    // Só desenha se houver espaço suficiente
+    if (raioFim - raioInicio < R * 0.12) return;
 
-    desenharTextoEmArco(ctx, area.nome, cx, cy, raioLabel, angMedio, corLabel, labelFontSize);
+    const corLabel = nota >= 5
+      ? 'rgba(255,255,255,0.85)'
+      : 'rgba(200,200,200,0.75)';
+
+    desenharTextoAoLongoDoRaio(ctx, area.nome, cx, cy, raioInicio, raioFim, angMedio, corLabel, labelFontSize);
   });
 
   // Nomes dos pilares em arco externo (um por quadrante)
@@ -6873,7 +6963,7 @@ function desenharRodaRotacionada(canvas, notas, angulo, solavanco) {
     ctx.stroke();
   });
 
-  // Rótulos das áreas durante a rotação (mais apagados para não poluir)
+  // Rótulos das áreas durante rotação — mais apagados, mesma lógica radial
   const labelFontSize = Math.max(7, Math.round(size * 0.026));
   RODA_ORDEM_FATIAS.forEach((ref, i) => {
     const pilar = RODA_PILARES[ref.pilarIdx];
@@ -6882,9 +6972,12 @@ function desenharRodaRotacionada(canvas, notas, angulo, solavanco) {
     const ang0  = startAngle + i * fatia;
     const ang1  = ang0 + fatia;
     const angMedio = (ang0 + ang1) / 2;
-    const raioLabel = nota >= 4 ? R * (nota / 10) * 0.6 : R * 0.72;
-    const corLabel  = nota >= 4 ? 'rgba(255,255,255,0.7)' : 'rgba(160,160,160,0.6)';
-    desenharTextoEmArco(ctx, area.nome, cx, cy, raioLabel, angMedio, corLabel, labelFontSize);
+    const raioFatia  = R * Math.max(0.18, nota / 10);
+    const raioInicio = raioFatia + R * 0.06;
+    const raioFim    = R * 0.95;
+    if (raioFim - raioInicio < R * 0.12) return;
+    const corLabel = nota >= 5 ? 'rgba(255,255,255,0.65)' : 'rgba(190,190,190,0.55)';
+    desenharTextoAoLongoDoRaio(ctx, area.nome, cx, cy, raioInicio, raioFim, angMedio, corLabel, labelFontSize);
   });
 
   ctx.beginPath();
