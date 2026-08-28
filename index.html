@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Reset Emocional · Kamila Bonatto</title>
+<!-- v10.6: primeiro acesso + expiração de tokens de teste -->
 <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
 <!-- PWA -->
 <link rel="manifest" href="manifest.json">
@@ -2752,7 +2753,7 @@ async function tentarAcesso() {
       sessionStorage.setItem("re-token", senha);
       if (json.nome) sessionStorage.setItem("re-nome", json.nome);
       else sessionStorage.removeItem("re-nome");
-      sessionStorage.setItem('re-onboarding-visto', json.onboardingVisto ? '1' : '0'); // NOVO
+      sessionStorage.setItem('re-onboarding-visto', json.onboardingVisto ? '1' : '0');
       // CORRIGIDO v10.1: só guarda se vier no formato HH:MM
       sessionStorage.setItem('re-horario-lembrete',
         horarioValido(json.horarioLembrete) ? String(json.horarioLembrete).trim() : '');
@@ -2760,8 +2761,13 @@ async function tentarAcesso() {
       document.getElementById('screen-landing').classList.add('active');
       mostrarBoasVindas();
       verificarRascunhoLanding();
-      vincularOneSignal(senha);  // NOVO
-      verificarOnboarding();     // NOVO
+      vincularOneSignal(senha);
+      verificarOnboarding();
+    } else if (json.expirado === true) {
+      // NOVO v10.6: token de teste expirado
+      mostrarTesteExpirado();
+      btn.textContent = "Acessar";
+      btn.disabled = false;
     } else {
       erro.textContent = "Senha incorreta. Verifique e tente novamente.";
       campo.style.border = "1.5px solid #E8601A";
@@ -2776,6 +2782,20 @@ async function tentarAcesso() {
   }
 }
 
+// NOVO v10.6: exibe a mensagem de período de teste encerrado na tela de login
+function mostrarTesteExpirado() {
+  const erro  = document.getElementById("erro-msg");
+  const campo = document.getElementById("campo-senha");
+  const btn   = document.getElementById("btn-acessar");
+  if (erro) {
+    erro.style.color = 'var(--orange)';
+    erro.style.lineHeight = '1.5';
+    erro.textContent = "Seu período de teste terminou. Entre em contato com a Kamila para continuar.";
+  }
+  if (campo) campo.style.border = "1.5px solid #E8601A";
+  if (btn)   { btn.disabled = true; btn.style.opacity = '0.5'; }
+}
+
 function toggleSenha() {
   const campo = document.getElementById("campo-senha");
   const olho  = document.getElementById("olho");
@@ -2783,18 +2803,53 @@ function toggleSenha() {
   else { campo.type = "password"; olho.textContent = "👁"; }
 }
 
+// NOVO v10.6: detecta token de teste (teste123 a teste223) no lado do cliente
+function ehTokenTeste(token) {
+  const m = /^teste(\d{1,3})$/i.exec(String(token || "").trim());
+  if (!m) return false;
+  const n = Number(m[1]);
+  return n >= 123 && n <= 223;
+}
+
 // Verifica auth ao carregar
-document.addEventListener('DOMContentLoaded', function() {
-  const auth = sessionStorage.getItem("re-auth");
+document.addEventListener('DOMContentLoaded', async function() {
+  const auth  = sessionStorage.getItem("re-auth");
+  const token = sessionStorage.getItem("re-token");
+
   if (auth !== "ok") {
     mostrarLogin();
-  } else {
-    document.getElementById('screen-landing').classList.add('active');
-    mostrarBoasVindas();
-    verificarRascunhoLanding();
-    vincularOneSignal(sessionStorage.getItem('re-token')); // NOVO
-    verificarOnboarding();                                  // NOVO
+    return;
   }
+
+  // NOVO v10.6: se for token de teste, re-valida no backend a cada carga
+  // para garantir que o bloqueio por expiração seja imediato.
+  if (ehTokenTeste(token)) {
+    try {
+      const res  = await fetch(APPS_SCRIPT_URL, {
+        method: "POST",
+        body: JSON.stringify({ acao: "validarToken", token })
+      });
+      const json = await res.json();
+      if (!json.ok) {
+        // Expirado ou token inválido — limpa sessão e leva para login
+        sessionStorage.clear();
+        mostrarLogin();
+        if (json.expirado) {
+          // Pequeno delay para o DOM da tela de login estar pronto
+          setTimeout(mostrarTesteExpirado, 100);
+        }
+        return;
+      }
+    } catch(_) {
+      // Sem rede: deixa passar para não bloquear o usuário por falha de conexão
+    }
+  }
+
+  document.getElementById('screen-landing').classList.add('active');
+  mostrarBoasVindas();
+  verificarRascunhoLanding();
+  vincularOneSignal(token);
+  verificarOnboarding();
 });
 
 // ── BOAS-VINDAS POR PERÍODO DO DIA ────────────────────
