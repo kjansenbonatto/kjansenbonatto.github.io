@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
 <title>Reset Emocional · Kamila Bonatto</title>
 <!-- v10.6: primeiro acesso + expiração de tokens de teste -->
+<!-- v10.7: app movido para a raiz do domínio (kjansenbonatto.github.io) -->
 <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
 <!-- PWA -->
 <link rel="manifest" href="manifest.json">
@@ -5714,12 +5715,10 @@ oneSignalReady(async function(OneSignal) {
   try {
     await OneSignal.init({
       appId: ONESIGNAL_APP_ID,
-      // CORRIGIDO: o caminho do service worker precisa incluir a subpasta
-      // "projeto_reset/" — sem isso, o OneSignal tentava buscar o arquivo
-      // na raiz do domínio (kjansenbonatto.github.io/service-worker.js),
-      // que não existe, e a inicialização falhava silenciosamente.
-      serviceWorkerPath: "projeto_reset/service-worker.js",
-      serviceWorkerParam: { scope: "/projeto_reset/" }
+      // v10.7: o app agora fica na raiz do domínio (kjansenbonatto.github.io),
+      // então o service worker e o escopo também ficam na raiz.
+      serviceWorkerPath: "service-worker.js",
+      serviceWorkerParam: { scope: "/" }
     });
   } catch(e) { console.error('Erro ao iniciar OneSignal:', e); }
 });
