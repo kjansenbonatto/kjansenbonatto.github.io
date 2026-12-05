@@ -2276,6 +2276,15 @@ body.theme-light .time-picker-highlight { opacity: 0.5; }
 </style>
 <!-- NOVO: SDK de notificações push do OneSignal -->
 <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+<style>html.app-android [onclick="abrirWhatsApp()"] { display: none !important; }</style>
+<script>
+(function () {
+  try {
+    if (document.referrer.indexOf('android-app://') === 0) sessionStorage.setItem('re-android', '1');
+    if (sessionStorage.getItem('re-android') === '1') document.documentElement.classList.add('app-android');
+  } catch (_) {}
+})();
+</script>
 </head>
 <body>
 
@@ -2431,6 +2440,8 @@ body.theme-light .time-picker-highlight { opacity: 0.5; }
     <p class="config-label">Conta</p>
     <p style="font-size:13px;margin:0 0 16px;"><a href="privacidade.html" target="_blank" rel="noopener" style="color:#E8601A;">Política de Privacidade</a></p>
     <button class="landing-btn" style="width:100%;max-width:500px;" onclick="sairDaConta()">Sair da conta</button>
+    <p style="font-size:13px;margin:18px 0 0;text-align:center;"><a href="#" onclick="pedirExclusao();return false;" style="color:var(--text-secondary);text-decoration:underline;">Pedir exclusão dos meus dados</a></p>
+    <p style="font-size:11px;margin:6px 0 0;text-align:center;color:var(--text-secondary);font-weight:300;line-height:1.6;">Abre um e-mail para kjansenbonatto@gmail.com. É só enviar.</p>
     <p class="aviso-apoio" style="font-family:'Poppins',sans-serif;font-size:11px;line-height:1.7;font-weight:300;color:var(--text-secondary);margin:20px 0 0;text-align:center;">Este não é um app que substitui acompanhamento médico ou psicológico. Os registros não são acompanhados em tempo real. Em momento de crise, liga para o CVV no <a href="tel:188" style="color:#E8601A;text-decoration:underline;">188</a> ou para o SAMU no <a href="tel:192" style="color:#E8601A;text-decoration:underline;">192</a>.</p>
   </div>
 </div>
@@ -2846,7 +2857,16 @@ function restaurarSessao() {
 
 function apagarSessao() {
   try { localStorage.removeItem(SESSAO_KEY); } catch(_) {}
+  const android = sessionStorage.getItem('re-android');
   sessionStorage.clear();
+  if (android) sessionStorage.setItem('re-android', android);
+}
+
+function pedirExclusao() {
+  const nome = sessionStorage.getItem('re-nome') || '';
+  const assunto = 'Excluir meus dados - Reset Emocional';
+  const corpo = 'Olá, quero pedir a exclusão dos meus dados do Reset Emocional.\n\nNome: ' + nome;
+  window.location.href = 'mailto:kjansenbonatto@gmail.com?subject=' + encodeURIComponent(assunto) + '&body=' + encodeURIComponent(corpo);
 }
 
 function preencherSessao(json) {
@@ -5720,7 +5740,7 @@ function renderLetterRead(carta) {
   c.innerHTML = `
     <div class="letter-read-content">
       <div class="letter-read-meta">Escrita em ${carta.dataCriacao} · Para você, de você</div>
-      <div class="letter-read-text">${textoDecod}</div>
+      <div class="letter-read-text">${textoDecod.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>
     </div>
     <div class="letter-read-actions">
       <button class="btn-calma" onclick="guardarCarta('${carta.id}')">💚 Guardar para reler sempre</button>
@@ -5774,7 +5794,7 @@ function renderLetter(c) {
   c.innerHTML = `
     <div class="letter-write-wrap">
       <p style="font-family:'Lora',serif;font-size:17px;font-weight:400;color:var(--text-primary);line-height:1.5;margin-bottom:6px;">Escreva para você mesma.</p>
-      <p style="font-size:13px;color:var(--text-secondary);font-weight:300;line-height:1.6;margin-bottom:20px;">Essa carta ficará guardada e só você poderá ler — quando estiver pronta.</p>
+      <p style="font-size:13px;color:var(--text-secondary);font-weight:300;line-height:1.6;margin-bottom:20px;">Essa carta ficará guardada para você ler quando estiver pronta.</p>
       <textarea class="letter-textarea" id="letter-text" placeholder="Querida eu...&#10;&#10;Hoje eu me sinto..."></textarea>
       <p style="font-size:12px;color:var(--text-secondary);font-family:'Poppins',sans-serif;font-weight:300;margin-bottom:10px;">Quando você quer poder abrir essa carta?</p>
       <div class="letter-goal-opts">
