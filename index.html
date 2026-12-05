@@ -2425,6 +2425,12 @@ body.theme-light .time-picker-highlight { opacity: 0.5; }
     <button class="landing-btn" style="width:100%;max-width:500px;" id="config-horario-salvar-btn" onclick="salvarHorarioConfig()">Salvar horário</button>
     <p id="config-horario-status" style="font-size:12px;color:var(--green);text-align:center;margin-top:12px;min-height:16px;"></p>
   </div>
+
+  <div class="config-section">
+    <p class="config-label">Conta</p>
+    <p style="font-size:13px;margin:0 0 16px;"><a href="privacidade.html" target="_blank" rel="noopener" style="color:#E8601A;">Política de Privacidade</a></p>
+    <button class="landing-btn" style="width:100%;max-width:500px;" onclick="sairDaConta()">Sair da conta</button>
+  </div>
 </div>
 
 <!-- ══ LETTER READ ══ -->
@@ -2772,12 +2778,7 @@ async function tentarAcesso() {
     if (json.ok === true) {
       sessionStorage.setItem("re-auth", "ok");
       sessionStorage.setItem("re-token", senha);
-      if (json.nome) sessionStorage.setItem("re-nome", json.nome);
-      else sessionStorage.removeItem("re-nome");
-      sessionStorage.setItem('re-onboarding-visto', json.onboardingVisto ? '1' : '0');
-      // CORRIGIDO v10.1: só guarda se vier no formato HH:MM
-      sessionStorage.setItem('re-horario-lembrete',
-        horarioValido(json.horarioLembrete) ? String(json.horarioLembrete).trim() : '');
+      preencherSessao(json);
       esconderLogin();
       document.getElementById('screen-landing').classList.add('active');
       mostrarBoasVindas();
@@ -2817,6 +2818,77 @@ function mostrarTesteExpirado() {
   if (btn)   { btn.disabled = true; btn.style.opacity = '0.5'; }
 }
 
+// ── LOGIN SALVO ───────────────────────────────────────
+// A sessionStorage continua sendo usada pelo app; a cópia na
+// localStorage é o que faz o login sobreviver ao fechar o app.
+const SESSAO_KEY = 're-sessao-salva';
+const SESSAO_CAMPOS = ['re-token', 're-nome', 're-onboarding-visto', 're-horario-lembrete'];
+
+function salvarSessao() {
+  try {
+    const dados = {};
+    SESSAO_CAMPOS.forEach(k => { const v = sessionStorage.getItem(k); if (v !== null) dados[k] = v; });
+    if (dados['re-token']) localStorage.setItem(SESSAO_KEY, JSON.stringify(dados));
+  } catch(_) {}
+}
+
+function restaurarSessao() {
+  try {
+    if (sessionStorage.getItem('re-auth') === 'ok') return;
+    const dados = JSON.parse(localStorage.getItem(SESSAO_KEY) || 'null');
+    if (!dados || !dados['re-token']) return;
+    SESSAO_CAMPOS.forEach(k => { if (typeof dados[k] === 'string') sessionStorage.setItem(k, dados[k]); });
+    sessionStorage.setItem('re-auth', 'ok');
+  } catch(_) {}
+}
+
+function apagarSessao() {
+  try { localStorage.removeItem(SESSAO_KEY); } catch(_) {}
+  sessionStorage.clear();
+}
+
+function preencherSessao(json) {
+  if (json.nome) sessionStorage.setItem('re-nome', json.nome);
+  else sessionStorage.removeItem('re-nome');
+  sessionStorage.setItem('re-onboarding-visto', json.onboardingVisto ? '1' : '0');
+  // CORRIGIDO v10.1: só guarda se vier no formato HH:MM
+  sessionStorage.setItem('re-horario-lembrete',
+    horarioValido(json.horarioLembrete) ? String(json.horarioLembrete).trim() : '');
+  salvarSessao();
+}
+
+// Confere em segundo plano se o código salvo ainda vale
+async function conferirSessaoSalva(token) {
+  try {
+    const res  = await fetch(APPS_SCRIPT_URL, {
+      method: 'POST',
+      body: JSON.stringify({ acao: 'validarToken', token })
+    });
+    const json = await res.json();
+    if (sessionStorage.getItem('re-token') !== token) return;
+    if (json.ok === true) { preencherSessao(json); return; }
+    // Só desconecta quando o servidor recusa o código de verdade
+    if (json.ok === false) {
+      apagarSessao();
+      ['screen-landing','screen-diary','screen-week','screen-configuracoes']
+        .forEach(id => document.getElementById(id)?.classList.remove('active'));
+      document.querySelectorAll('.screen.active').forEach(el => el.classList.remove('active'));
+      mostrarLogin();
+      if (json.expirado) setTimeout(mostrarTesteExpirado, 100);
+    }
+  } catch(_) {
+    // Sem rede: continua com o login salvo
+  }
+}
+
+async function sairDaConta() {
+  if (!confirm('Sair da conta neste aparelho? Para voltar, vai precisar do código de acesso.')) return;
+  try { if (window.OneSignal && OneSignal.logout) await Promise.race([OneSignal.logout(), new Promise(r => setTimeout(r, 2000))]); } catch(_) {}
+  clearStateCache(); // apaga o rascunho, que pode ter texto pessoal
+  apagarSessao();
+  location.reload();
+}
+
 function toggleSenha() {
   const campo = document.getElementById("campo-senha");
   const olho  = document.getElementById("olho");
@@ -2834,6 +2906,7 @@ function ehTokenTeste(token) {
 
 // Verifica auth ao carregar
 document.addEventListener('DOMContentLoaded', async function() {
+  restaurarSessao();
   const auth  = sessionStorage.getItem("re-auth");
   const token = sessionStorage.getItem("re-token");
 
@@ -2853,7 +2926,7 @@ document.addEventListener('DOMContentLoaded', async function() {
       const json = await res.json();
       if (!json.ok) {
         // Expirado ou token inválido — limpa sessão e leva para login
-        sessionStorage.clear();
+        apagarSessao();
         mostrarLogin();
         if (json.expirado) {
           // Pequeno delay para o DOM da tela de login estar pronto
@@ -2871,6 +2944,7 @@ document.addEventListener('DOMContentLoaded', async function() {
   verificarRascunhoLanding();
   vincularOneSignal(token);
   verificarOnboarding();
+  if (!ehTokenTeste(token)) conferirSessaoSalva(token);
 });
 
 // ── BOAS-VINDAS POR PERÍODO DO DIA ────────────────────
@@ -6071,6 +6145,7 @@ async function confirmarHorarioOnboarding() {
 
   sessionStorage.setItem('re-onboarding-visto', '1');
   sessionStorage.setItem('re-horario-lembrete', horario);
+  salvarSessao();
 
   // NOVO v10.2: agora o resultado do pedido é lido e mostrado
   const estado = await pedirPermissaoNotificacao();
@@ -6104,6 +6179,7 @@ async function pularOnboarding() {
   } catch(e) {}
 
   sessionStorage.setItem('re-onboarding-visto', '1');
+  salvarSessao();
   voltarParaLandingAposOnboarding();
 }
 
@@ -6288,6 +6364,7 @@ async function salvarHorarioConfig() {
     });
     sessionStorage.setItem('re-horario-lembrete', horario);
     sessionStorage.setItem('re-onboarding-visto', '1');
+    salvarSessao();
     if (status) status.textContent = 'Horário atualizado. Vale a partir de amanhã.';
   } catch(e) {
     if (status) status.textContent = 'Não deu pra salvar agora, tenta de novo.';
