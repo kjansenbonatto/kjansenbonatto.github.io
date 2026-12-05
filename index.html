@@ -2313,7 +2313,11 @@ body.theme-light .time-picker-highlight { opacity: 0.5; }
     />
     <span onclick="toggleSenha()" style="position:absolute;right:16px;top:50%;transform:translateY(-50%);cursor:pointer;font-size:18px;user-select:none;color:var(--text-secondary);" id="olho">👁</span>
   </div>
-  <button id="btn-acessar" onclick="tentarAcesso()" style="width:100%;max-width:320px;padding:15px;border-radius:14px;border:none;background:linear-gradient(135deg,#F0904A,#E8601A);color:#ffffff;font-family:'Poppins',sans-serif;font-size:14px;font-weight:500;cursor:pointer;letter-spacing:0.5px;box-shadow:0 8px 24px rgba(232,96,26,0.3);transition:opacity 0.2s;position:relative;z-index:1;" onmouseover="this.style.opacity='0.88'" onmouseout="this.style.opacity='1'">Acessar</button>
+  <label style="display:flex;align-items:flex-start;gap:10px;width:100%;max-width:320px;text-align:left;font-size:12px;line-height:1.6;color:var(--text-secondary);font-weight:300;margin-bottom:14px;cursor:pointer;position:relative;z-index:1;">
+    <input id="aceite-privacidade" type="checkbox" autocomplete="off" onchange="atualizarBotaoAcesso()" style="width:18px;height:18px;margin:1px 0 0;flex:0 0 auto;accent-color:#E8601A;cursor:pointer;">
+    <span>Li e concordo com a <a href="privacidade.html" target="_blank" rel="noopener" style="color:#E8601A;text-decoration:underline;">Política de Privacidade</a></span>
+  </label>
+  <button id="btn-acessar" disabled onclick="tentarAcesso()" style="opacity:0.35;width:100%;max-width:320px;padding:15px;border-radius:14px;border:none;background:linear-gradient(135deg,#F0904A,#E8601A);color:#ffffff;font-family:'Poppins',sans-serif;font-size:14px;font-weight:500;cursor:pointer;letter-spacing:0.5px;box-shadow:0 8px 24px rgba(232,96,26,0.3);transition:opacity 0.2s;position:relative;z-index:1;" onmouseover="if(!this.disabled)this.style.opacity='0.88'" onmouseout="if(!this.disabled)this.style.opacity='1'">Acessar</button>
   <p id="erro-msg" style="font-size:12px;color:#E8601A;margin-top:14px;min-height:18px;font-weight:400;position:relative;z-index:1;"></p>
 </div>
 
@@ -2732,13 +2736,29 @@ function esconderLogin() {
   document.getElementById('screen-login').style.display = 'none';
 }
 
+// Só libera o botão de entrada depois do aceite da política de privacidade
+function atualizarBotaoAcesso() {
+  const aceite = document.getElementById('aceite-privacidade');
+  const btn    = document.getElementById('btn-acessar');
+  if (!aceite || !btn) return;
+  btn.disabled = !aceite.checked;
+  btn.style.opacity = aceite.checked ? '1' : '0.35';
+  btn.style.cursor  = aceite.checked ? 'pointer' : 'not-allowed';
+}
+
 async function tentarAcesso() {
   const senha = document.getElementById("campo-senha").value.trim();
   const btn   = document.getElementById("btn-acessar");
   const erro  = document.getElementById("erro-msg");
   const campo = document.getElementById("campo-senha");
 
+  const aceite = document.getElementById("aceite-privacidade");
+  if (aceite && !aceite.checked) { // vale também para a tecla Enter
+    erro.textContent = "Marque que você leu e concorda com a Política de Privacidade.";
+    return;
+  }
   if (!senha) return;
+  erro.textContent = "";
   btn.textContent = "Verificando…";
   btn.disabled = true;
 
