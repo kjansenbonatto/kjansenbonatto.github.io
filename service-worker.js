@@ -11,6 +11,9 @@
 //  v9: aviso de permissão de notificação (HTML v10.2).
 //  v10: banco rotativo de perguntas (HTML v10.3).
 //
+//  v12: o cache guarda só os arquivos do próprio app. Respostas do
+//  servidor (Apps Script, OneSignal etc.) nunca são salvas.
+//
 //  v11 (HTML v10.7): app movido para a RAIZ do domínio
 //  (kjansenbonatto.github.io). Caminhos passam de
 //  "/projeto_reset/..." para "/...". O cache ganhou um prefixo
@@ -23,7 +26,7 @@ importScripts("https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js");
 
 // Mude esta versão a cada deploy para forçar atualização automática
 const CACHE_PREFIX = 'reset-root-';
-const CACHE_NAME = CACHE_PREFIX + 'v11';
+const CACHE_NAME = CACHE_PREFIX + 'v12';
 const ASSETS = [
   '/',
   '/index.html',
@@ -59,6 +62,10 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   // Só intercepta GET
   if (event.request.method !== 'GET') return;
+
+  // Só arquivos do próprio app. Dados do servidor passam direto, sem cache.
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
 
   event.respondWith(
     fetch(event.request)
