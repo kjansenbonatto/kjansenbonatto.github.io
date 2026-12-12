@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "io.github.kjansenbonatto.resetemocional",
+    "sha256_cert_fingerprints": ["FE:43:D7:DC:91:6C:07:6F:73:92:35:13:5C:EF:A0:67:E2:17:0F:7B:AC:F1:92:EB:83:12:DE:68:D9:75:F2:11"]
+  }
+}]
