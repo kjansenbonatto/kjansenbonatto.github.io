@@ -1,8 +1,1 @@
-[{
-  "relation": ["delegate_permission/common.handle_all_urls"],
-  "target": {
-    "namespace": "android_app",
-    "package_name": "io.github.kjansenbonatto.resetemocional",
-    "sha256_cert_fingerprints": ["FE:43:D7:DC:91:6C:07:6F:73:92:35:13:5C:EF:A0:67:E2:17:0F:7B:AC:F1:92:EB:83:12:DE:68:D9:75:F2:11"]
-  }
-}]
+[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"io.github.kjansenbonatto.resetemocional","sha256_cert_fingerprints":["FE:43:D7:DC:91:6C:07:6F:73:92:35:13:5C:EF:A0:67:E2:17:0F:7B:AC:F1:92:EB:83:12:DE:68:D9:75:F2:11","B2:E1:DC:48:9D:8F:1A:3C:73:7A:0E:5A:7B:0C:7A:3A:DC:5A:1A:88:C0:C8:A4:18:DF:02:A5:0D:B7:1E:11:21"]}}]
